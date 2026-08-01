@@ -241,7 +241,7 @@ end
 # Main execution
 # Parameters
 r = 0.5  # Thread radius
-n = 18   # Number of points per thread
+n = 16   # Number of points per thread
 kb = 1.0 # Bending stiffness
 wR = 0.5 # Row frequency
 wC = 0.5 # Column frequency
