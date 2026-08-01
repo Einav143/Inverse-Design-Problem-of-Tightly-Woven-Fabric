@@ -261,9 +261,6 @@ function euler_elastica_energy(threads, n, wR, wC, dsR, dsC, r, l0r, l0c, kb; r_
                         error("Distance between threads is zero or negative: $d")
                     end
 
-                    # Previous repulsion potential formula (kept as comment):
-                    # repulsion_energy_old = (d <= 1.0) ? c * (1 / d - 1) : 0.0
-
                     # New squeezing potential formula:
                     zeta = (d - two_rcore) / denom
                     if zeta < 1.0
