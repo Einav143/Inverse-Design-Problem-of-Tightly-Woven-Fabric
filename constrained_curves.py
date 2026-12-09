@@ -5,8 +5,8 @@ import os
 
 # --- 1. PROBLEM PARAMETERS ---
 INITIAL_EXTENT = 1.0
-N_POINTS_X = 31  
-N_POINTS_Y = 31  
+N_POINTS_X = 31
+N_POINTS_Y = 31
 MIN_DIST_SQ = 1.0**2
 
 # --- 2. HELPER FUNCTIONS ---
@@ -38,11 +38,18 @@ def objective_function(X, N_x, N_y, aspect_ratio):
 
 # --- 4. CONSTRAINT FUNCTION ---
 def constraint_function(X, N_x, N_y, aspect_ratio, min_dist_sq):
-    z1, z2, x_coords, y_coords, _, _, _, _ = unpack_variables(X, N_x, N_y, aspect_ratio)
-    z1_col = z1.reshape(-1, 1)
-    z2_row = z2.reshape(1, -1)
-    x_col = x_coords.reshape(-1, 1)
-    y_row = y_coords.reshape(1, -1)
+    z1, z2, x_coords, y_coords, _, _, x_extent, y_extent = unpack_variables(X, N_x, N_y, aspect_ratio)
+    # Continue each thread periodically through its midplane inflection point
+    # via 2-fold rotation: (x, z1) -> (2*x_extent - x, -z1) and (y, z2) -> (2*y_extent - y, -z2)
+    x_full = np.concatenate((x_coords, (2 * x_extent - x_coords)[-2::-1]))
+    z1_full = np.concatenate((z1, (-z1)[-2::-1]))
+    y_full = np.concatenate((y_coords, (2 * y_extent - y_coords)[-2::-1]))
+    z2_full = np.concatenate((z2, (-z2)[-2::-1]))
+
+    z1_col = z1_full.reshape(-1, 1)
+    z2_row = z2_full.reshape(1, -1)
+    x_col = x_full.reshape(-1, 1)
+    y_row = y_full.reshape(1, -1)
     dist_sq_matrix = x_col**2 + y_row**2 + (z1_col - z2_row)**2
     return (dist_sq_matrix - min_dist_sq).flatten()
 
@@ -69,8 +76,7 @@ if __name__ == "__main__":
         X0 = get_initial_guess(N_POINTS_X, N_POINTS_Y, ASPECT_RATIO, INITIAL_EXTENT)
         cons_fun_with_args = lambda X: constraint_function(X, N_POINTS_X, N_POINTS_Y, ASPECT_RATIO, MIN_DIST_SQ)
         constraints = [{'type': 'ineq', 'fun': cons_fun_with_args}]
-        
-        # Note: Updated bounds logic to match the length of X0 (1 extent + internal Zs)
+
         bounds = [(0.1, 20.0)] + [(-10.0, 10.0)] * (len(X0) - 1)
 
         obj_fun_with_args = lambda X: objective_function(X, N_POINTS_X, N_POINTS_Y, ASPECT_RATIO)
@@ -78,12 +84,12 @@ if __name__ == "__main__":
         print("Running optimizer (SLSQP)...")
         result = opt.minimize(
             obj_fun_with_args, X0, method='SLSQP', bounds=bounds,
-            constraints=constraints, options={'disp': False, 'maxiter': 200}
+            constraints=constraints, options={'disp': False, 'maxiter': 1000, 'ftol': 1e-10}
         )
 
         if result.success:
             (z1_opt, z2_opt, x_coords_opt, y_coords_opt, dx_opt, dy_opt, x_ext_opt, y_ext_opt) = unpack_variables(result.x, N_POINTS_X, N_POINTS_Y, ASPECT_RATIO)
-            
+
             filename = os.path.join("outputs", f"output_{ASPECT_RATIO:.2f}.csv")
             with open(filename, "w", newline='') as csvfile:
                 writer = csv.writer(csvfile)
